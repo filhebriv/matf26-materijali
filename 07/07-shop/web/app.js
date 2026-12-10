@@ -18,7 +18,19 @@ const showProducts = (data) => {
 };
 
 const loadProducts = async () => {
-  status.textContent = "loadProducts is not written yet.";
+  const params = new URLSearchParams();
+  const category = document.querySelector("#category").value;
+  const maxPrice = document.querySelector("#maxPrice").value;
+
+  if (category) {
+    params.set("category", category);
+  }
+  if (maxPrice) {
+    params.set("maxPrice", maxPrice);
+  }
+
+  const response = await fetch(`${API_URL}/products?${params}`);
+  showProducts(await response.json());
 };
 
 const search = () => {
