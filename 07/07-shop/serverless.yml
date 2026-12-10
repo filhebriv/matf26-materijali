@@ -9,14 +9,24 @@ provider:
   stage: local
   environment:
     TABLE_NAME: products-${sls:stage}
+  httpApi:
+    cors:
+      allowedOrigins:
+        - http://products-web-${sls:stage}.s3-website.localhost:4566
+      allowedMethods:
+        - GET
   iam:
     role:
       statements:
         - Effect: Allow
           Action:
+            - dynamodb:BatchWriteItem
+            - dynamodb:GetItem
+            - dynamodb:Query
             - dynamodb:Scan
           Resource:
             - !GetAtt ProductsTable.Arn
+            - !Join ["/", [!GetAtt ProductsTable.Arn, "index", "*"]]
 
 plugins:
   - serverless-localstack
@@ -57,9 +67,44 @@ resources:
             AttributeType: S
           - AttributeName: productId
             AttributeType: S
+          - AttributeName: price
+            AttributeType: N
         KeySchema:
           - AttributeName: category
             KeyType: HASH
           - AttributeName: productId
             KeyType: RANGE
+        GlobalSecondaryIndexes:
+          - IndexName: CategoryPriceIndex
+            KeySchema:
+              - AttributeName: category
+                KeyType: HASH
+              - AttributeName: price
+                KeyType: RANGE
+            Projection:
+              ProjectionType: ALL
         BillingMode: PAY_PER_REQUEST
+
+    WebBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: products-web-${sls:stage}
+        WebsiteConfiguration:
+          IndexDocument: index.html
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          IgnorePublicAcls: true
+          BlockPublicPolicy: false
+          RestrictPublicBuckets: false
+
+    WebBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref WebBucket
+        PolicyDocument:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Principal: "*"
+              Action: s3:GetObject
+              Resource: !Join ["", [!GetAtt WebBucket.Arn, "/*"]]
